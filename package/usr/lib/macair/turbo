@@ -1,5 +1,5 @@
 #!/bin/sh
-[ "$(cat /sys/class/dmi/id/product_name)" = MacBookAir9,1 ] || exit 2
+case "$(cat /sys/class/dmi/id/product_name)" in MacBookAir8,1|MacBookAir8,2|MacBookAir9,1) ;; *) exit 2 ;; esac
 case "$1" in
   0|1) printf '%s\n' "$1" > /sys/devices/system/cpu/intel_pstate/no_turbo ;;
   *) exit 2 ;;

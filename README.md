@@ -1,10 +1,10 @@
 <img src="package/usr/share/pixmaps/macair-control.png" width="100" alt="MacAir Control fan">
 
-# MacAir Control 5.0 preview
+# MacAir Control 5.1
 
-[![Downloads of the 5.0 preview Debian package](https://img.shields.io/github/downloads/Fupper19/MacAir-Control/v5.0-preview/MacAir-Control-5.deb?label=Downloads&color=168054)](https://github.com/Fupper19/MacAir-Control/releases/tag/v5.0-preview) [![YouTube views and likes](docs/youtube.svg)](https://youtu.be/BHI_t6fdQI4) [![GitHub stars](https://img.shields.io/github/stars/Fupper19/MacAir-Control?style=flat&label=Stars&color=956300)](https://github.com/Fupper19/MacAir-Control/stargazers)
+[![Downloads of the 5.1 Debian package](https://img.shields.io/github/downloads/Fupper19/MacAir-Control/v5.1/MacAir-Control-5.1.deb?label=5.1%20downloads&color=168054)](https://github.com/Fupper19/MacAir-Control/releases/tag/v5.1) [![YouTube views and likes](docs/youtube.svg)](https://youtu.be/BHI_t6fdQI4) [![GitHub stars](https://img.shields.io/github/stars/Fupper19/MacAir-Control?style=flat&label=Stars&color=956300)](https://github.com/Fupper19/MacAir-Control/stargazers)
 
-[**Download MacAir Control 5.0 (.deb)**](https://github.com/Fupper19/MacAir-Control/releases/download/v5.0-preview/MacAir-Control-5.deb) · [Compatibility](#compatibility) · [Installation](#install-on-linux-mint-223)
+[**Download MacAir Control 5.1 (.deb)**](https://github.com/Fupper19/MacAir-Control/releases/download/v5.1/MacAir-Control-5.1.deb) · [Compatibility](#compatibility) · [Installation](#install-on-linux-mint-223)
 
 A small GTK 3 desktop utility by Henrik Duus, developed with AI assistance for an Intel MacBook Air running Linux Mint. GPL-3.0-only. Independent community project.
 
@@ -14,18 +14,22 @@ A small GTK 3 desktop utility by Henrik Duus, developed with AI assistance for a
 
 | Environment | What to expect |
 |---|---|
-| MacBookAir9,1, Intel, T2 Linux, macsmc, one fan reporting 2700–8000 RPM | Fan control requires a writable fan1_target and coretemp readings. Turbo control requires intel_pstate/no_turbo. |
-| Other amd64 Linux machines | Read-only monitoring where coretemp or macsmc readings exist. No control. |
-| Apple Silicon | Unsupported. |
+| Intel Air 2018 (8,1), 2019 (8,2), 2020 (9,1) | Experimental control with a single macsmc fan, positive plausible driver bounds, writable fan1_target and coretemp. Turbo requires intel_pstate/no_turbo. |
+| Apple Silicon Air | Monitoring only on an existing Linux installation with labeled CPU or SoC sensors. No fan or Intel Turbo controls. No promise of Linux support on any particular chip. |
+| Other machines | Monitoring only where sensors are exposed. |
 
-Henrik reported success with 4.0 on Linux Mint 22.3 Cinnamon. Version 5 is a preview tested with simulated readings. The graphical interface and controls need hardware testing. Tray support depends on the desktop.
+Model reference [Apple](https://support.apple.com/da-dk/102869). The graph uses the highest available matching reading. A missing reading is shown as unknown. Do not combine fan controllers.
+
+**Hardware test · 5.1** — The project owner confirmed temperature readings, manual fan control, thermal control, Turbo Boost switching and the temperature graph on one Intel MacBook Air (2019, MacBookAir8,2). The 2018 and 2020 Intel profiles have simulated coverage for 5.1. The earlier 2020 hardware report was for version 4.0. Apple Silicon monitoring still needs hardware testing. Tray support depends on the desktop.
 
 ## Install on Linux Mint 22.3
 
-Restore automatic cooling and quit older versions first. Download [MacAir-Control-5.deb](https://github.com/Fupper19/MacAir-Control/releases/download/v5.0-preview/MacAir-Control-5.deb) and [SHA256SUMS](https://github.com/Fupper19/MacAir-Control/releases/download/v5.0-preview/SHA256SUMS). The preview package is unsigned. Open a terminal in the download folder.
+Restore automatic cooling and quit older versions first. Download the .deb and [SHA256SUMS-5.1](https://github.com/Fupper19/MacAir-Control/releases/download/v5.1/SHA256SUMS-5.1) into the same folder and open a terminal there. The unsigned package contains Python scripts and uses the distribution's native GTK packages.
 
-    sha256sum -c SHA256SUMS
-    sudo apt install ./MacAir-Control-5.deb
+    sha256sum -c SHA256SUMS-5.1
+    sudo apt install ./MacAir-Control-5.1.deb
+
+For monitoring without installation, run `python3 -I package/usr/bin/macair-temperatur` from the source directory with GTK 3, PyGObject, GdkPixbuf and SVG support. This also works outside Debian packaging when those dependencies are present. Login startup is disabled in portable mode.
 
 Launch MacAir Control from the menu without sudo. The old package name macair-temperatur is retained for upgrades. The app follows the desktop language. Try LANGUAGE=de macair-temperatur for German, da for Danish or en for English.
 

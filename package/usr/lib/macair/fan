@@ -9,16 +9,38 @@ def read(p):
     try: return p.read_text().strip()
     except OSError: return ''
 
+intel_models={'MacBookAir8,1':'2018','MacBookAir8,2':'2019','MacBookAir9,1':'2020'}
+thermal=Path('/sys/class/thermal')
+
+def monitor():
+    # Read-only fallback. Never use an unlabeled board sensor for fan control.
+    cpu=temperature()
+    if cpu is not None:
+        return cpu,'CPU'
+    found=[]
+    for d in root.glob('hwmon*'):
+        name=read(d/'name')
+        if not name.startswith(('macsmc','apple','soc','cpu')): continue
+        for f in d.glob('temp*_input'):
+            label=read(d/f.name.replace('_input','_label')) or name
+            found.append((label,read(f)))
+    for zone in thermal.glob('thermal_zone*'):
+        found.append((read(zone/'type'),read(zone/'temp')))
+    valid=[(int(v)/1000,label) for label,v in found
+           if v.isdigit() and 1000<int(v)<130000 and
+           any(k in label.lower() for k in ('cpu','soc','die','p-core','e-core','cluster','pmp','tdie'))]
+    return max(valid,default=(None,'CPU / SoC'))
+
 def detect():
     for d in root.glob('hwmon*'):
         if read(d/'name').replace('-','_').startswith('macsmc') and (d/'fan1_input').exists():
             return d
 
 def limit(p):
-    if not p or read(model)!='MacBookAir9,1': return 0
+    if not p or read(model) not in intel_models or (p/'fan2_input').exists(): return 0
     try:
         low,high,rpm=[int(read(p/('fan1_'+k))) for k in ('min','max','input')]
-        if low==2700 and high==8000 and rpm>=0 and (p/'fan1_target').stat().st_mode & 0o200:
+        if 1000<=low<high<=12000 and high>=4000 and rpm>=0 and (p/'fan1_target').stat().st_mode & 0o200:
             return high
     except (ValueError,OSError): pass
     return 0
@@ -39,7 +61,7 @@ import select
 def temperature():
     values=[int(v)/1000 for d in root.glob('hwmon*') if read(d/'name')=='coretemp'
             for f in d.glob('temp*_input') if (v:=read(f)).isdigit()]
-    return max(values,default=None)
+    return max(values,default=None) if all(1<v<130 for v in values) else None
 
 def decision(action,t,last,hi):
     if t is None or not 1<t<130: sys.exit(7)
@@ -50,6 +72,10 @@ def decision(action,t,last,hi):
 def main(action):
     p=detect()
     hi=limit(p)
+    if action=='auto' and p and read(model) in intel_models and not (p/'fan2_input').exists() and read(p/'fan1_min').isdigit() and int(read(p/'fan1_min') or 0)>0:
+        with lock.open('a') as fd:
+            fcntl.flock(fd,fcntl.LOCK_EX)
+            return restore(p)
     if not hi: sys.exit(2)
     if action not in ('smart','auto') and not (action.isdecimal() and int(read(p/'fan1_min'))<=int(action)<=hi): sys.exit(2)
     with lock.open('a') as fd:
