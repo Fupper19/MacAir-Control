@@ -2,7 +2,7 @@
 
 # MacAir Control 5.0 preview
 
-[![Downloads of the 5.0 preview Debian package](https://img.shields.io/github/downloads/Fupper19/MacAir-Control/v5.0-preview/MacAir-Control-5.deb?label=Downloads&color=168054)](https://github.com/Fupper19/MacAir-Control/releases/tag/v5.0-preview)
+[![Downloads of the 5.0 preview Debian package](https://img.shields.io/github/downloads/Fupper19/MacAir-Control/v5.0-preview/MacAir-Control-5.deb?label=Downloads&color=168054)](https://github.com/Fupper19/MacAir-Control/releases/tag/v5.0-preview) [![YouTube views and likes](docs/youtube.svg)](https://youtu.be/BHI_t6fdQI4) [![GitHub stars](https://img.shields.io/github/stars/Fupper19/MacAir-Control?style=flat&label=Stars&color=956300)](https://github.com/Fupper19/MacAir-Control/stargazers)
 
 [**Download MacAir Control 5.0 (.deb)**](https://github.com/Fupper19/MacAir-Control/releases/download/v5.0-preview/MacAir-Control-5.deb) · [Compatibility](#compatibility) · [Installation](#install-on-linux-mint-223)
 
