@@ -1,3 +1,4 @@
 *.deb
 SHA256SUMS
 __pycache__/
+SHA256SUMS-5.1

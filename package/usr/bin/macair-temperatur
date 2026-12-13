@@ -1,7 +1,9 @@
 #!/usr/bin/python3 -I
 from pathlib import Path
 import subprocess,runpy
-fan=runpy.run_path('/usr/lib/macair/fan')
+prefix=Path(__file__).resolve().parents[1]
+portable=prefix!=Path('/usr')
+fan=runpy.run_path(str(prefix/'lib/macair/fan'))
 import gi
 gi.require_version("Gtk","3.0")
 from gi.repository import Gtk,GLib
@@ -10,11 +12,6 @@ switch=Path('/sys/devices/system/cpu/intel_pstate/no_turbo')
 def read(p):
     try: return p.read_text().strip()
     except OSError: return ''
-
-def temperature(root=Path('/sys/class/hwmon')):
-    values=[int(v)/1000 for d in root.glob('hwmon*') if read(d/'name')=='coretemp'
-            for f in d.glob('temp*_input') if (v:=read(f)).isdigit()]
-    return max(values,default=None)
 
 gi.require_version('GdkPixbuf','2.0')
 from gi.repository import GdkPixbuf
@@ -26,7 +23,7 @@ def svg(width,height,body):
     return loader.get_pixbuf()
 
 import json,os,locale
-strings=json.loads(Path('/usr/lib/macair/i18n.json').read_text(encoding='utf-8'))
+strings=json.loads((prefix/'lib/macair/i18n.json').read_text(encoding='utf-8'))
 lang=(os.getenv('LANGUAGE') or os.getenv('LC_ALL') or os.getenv('LC_MESSAGES') or os.getenv('LANG') or 'en')[:2].lower()
 def tr(key):
     if lang=='da': return key
@@ -34,7 +31,7 @@ def tr(key):
 
 class App(Gtk.Window):
     def __init__(self):
-        super().__init__(title='MacAir Control 5.0')
+        super().__init__(title='MacAir Control 5.1')
         self.set_icon_name('macair-control')
         style=Gtk.CssProvider()
         style.load_from_data(b'button {border-radius:8px; padding:6px 12px;} #smart {background-image:none;background-color:#09685e;color:white;font-weight:bold;} scale highlight {background-color:#128579;}')
@@ -52,9 +49,10 @@ class App(Gtk.Window):
         self.history=[]
         self.proc=self.job=None
         self.state=''
-        self.scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,2700,8000,100)
+        self.bounds=None
+        self.scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,0,1,1)
         self.scale.set_digits(0)
-        self.scale.set_value(8000)
+
         self.scale.set_round_digits(0)
         self.apply=Gtk.Button(label=tr('Brug valgt hastighed i 5 min.'))
         self.smart=Gtk.Button(label=tr('Temperaturstyring'))
@@ -76,14 +74,19 @@ class App(Gtk.Window):
         self.hidebtn.connect('clicked',lambda *_:self.hide())
         bottom.pack_end(self.hidebtn,False,False,0)
         head=Gtk.Box(spacing=10)
-        head.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/share/pixmaps/macair-control.png',44,44,True)),False,False,0)
+        head.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(prefix/'share/pixmaps/macair-control.png'),44,44,True)),False,False,0)
         brand=Gtk.Label(xalign=0)
-        brand.set_markup('<b>MacAir Control</b>   5.0\n<small>Henrik Duus  ·  GPL-3.0</small>')
+        brand.set_markup('<b>MacAir Control</b>   5.1\n<small>Henrik Duus  ·  GPL-3.0</small>')
         head.pack_start(brand,True,True,0)
-        for w in [head,self.temp,self.warn,self.graph,self.rpm,self.scale,row,
+        self.device=Gtk.Label()
+        self.intel=not portable and read(fan['model']) in fan['intel_models']
+        for w in [head,self.device,self.temp,self.warn,self.graph,self.rpm,self.scale,row,
                   Gtk.Label(label=tr('Temperaturstyring giver fuld kraft ved 85 °C\nog går tilbage til automatik ved 75 °C.')),
                   self.auto,self.msg,Gtk.Separator(),self.status,self.button,self.info,bottom]:
+            if not self.intel and w not in (head,self.device,self.temp,self.warn,self.graph,self.rpm,bottom):
+                continue
             box.pack_start(w,False,False,0)
+        if portable: self.boot.set_no_show_all(True)
         self.show_all()
         self.refresh()
         GLib.timeout_add_seconds(2,self.refresh)
@@ -110,13 +113,25 @@ class App(Gtk.Window):
         except OSError: self.msg.set_text(tr('Kunne ikke starte godkendelse.'))
 
     def refresh(self):
-        t=temperature()
+        t,sensor=fan['monitor']()
+        model=read(fan['model'])
+        device=fan['intel_models'].get(model) or read(Path('/proc/device-tree/model')).strip(chr(0)) or model
+        self.device.set_text(' · '.join(filter(None,[device,sensor])))
+        self.device.set_max_width_chars(44)
+        self.device.set_line_wrap(True)
         p=fan['detect']()
         speed=fan['limit'](p)
         rpm=read(p/'fan1_input') if p else ''
         target=read(p/'fan1_target') if p else ''
         self.rpm.set_text(f'{tr("Blæser")}   {rpm or "–"} RPM     ·     {tr("Mål")}   {target or "–"} RPM')
-        ready=speed==8000 and read(p/'fan1_min')=='2700'
+        self.rpm.set_visible(bool(rpm) or self.intel)
+        low=read(p/'fan1_min') if p else ''
+        ready=self.intel and speed and low.isdigit() and 0<int(low)<speed and fan['temperature']() is not None
+        if ready and self.bounds!=(int(low),speed):
+            self.bounds=(int(low),speed)
+            self.scale.set_range(*self.bounds)
+            self.scale.set_increments(100,500)
+            self.scale.set_value(speed)
         if self.job:
             rc=self.job.poll()
             if rc is not None:
@@ -125,10 +140,10 @@ class App(Gtk.Window):
                 self.msg.set_text({0:tr('Automatik anmodet. Følg omdrejningstallet.'),5:tr('Gendannelse fejlede. Prøv automatik igen.'),7:tr('CPU-måling mangler. Styring stoppet.'),8:tr('Blæseren kører allerede hurtigere.'),3:tr('En anden styring er aktiv.')}.get(rc,tr('Afbrudt eller afvist. Kontrollér blæseren.')))
             elif fan['active'].exists() and not self.job.stdin.closed:
                 self.msg.set_text(tr('Temperaturstyring aktiv') if self.mode=='smart' else tr('Manuel køling · fuld kraft fra 80 °C'))
-        if not ready: self.msg.set_text({'da':'Kun visning af blæser','de':'Nur Lüfteranzeige'}.get(lang,'Fan monitoring only'))
+        if not ready and not self.job: self.msg.set_text({'da':'Kun visning af blæser','de':'Nur Lüfteranzeige'}.get(lang,'Fan monitoring only'))
         for w in (self.apply,self.smart,self.scale):
             w.set_sensitive(bool(ready and not self.job and t is not None and not fan['active'].exists()))
-        self.auto.set_sensitive(bool(speed and (not self.job or self.mode!='auto')))
+        self.auto.set_sensitive(bool((self.job and self.mode!='auto') or (not self.job and p and low.isdigit() and int(low)>0 and (p/'fan1_target').exists())))
         now=time.monotonic()
         self.history=[(x,y) for x,y in self.history if now-x<=120]
         if t!=None:self.history.append((now,t))
@@ -141,7 +156,7 @@ class App(Gtk.Window):
         num=str(round(t)) if t is not None else '–'
         bg='#a72b21' if t and t>=85 else '#00675b'
         self.tray.set_from_pixbuf(svg(32,32,f'<rect width="32" height="32" rx="6" fill="{bg}"/><text x="16" y="22" text-anchor="middle" fill="white" font-weight="bold" font-size="{15 if len(num)>2 else 21}">{num}</text>'))
-        self.tray.set_tooltip_text(f'CPU {num} °C · {rpm} RPM')
+        self.tray.set_tooltip_text(f'{sensor} {num} °C' + (f' · {rpm} RPM' if rpm else ''))
         if not self.tray.is_embedded() and not self.get_visible(): self.show()
         self.hidebtn.set_sensitive(self.tray.is_embedded())
         hot=t is not None and t>=95
@@ -150,7 +165,7 @@ class App(Gtk.Window):
         self.temp.set_markup(f'<span size="32000" weight="bold" foreground="{color}">{value}</span>')
         self.warn.set_text(tr('Luk tunge programmer. Hvis varmen fortsætter\ni tomgang, så sluk og få kølingen tjekket.') if hot else
                            tr('Kan ikke læse CPU-sensoren.') if t is None else tr('Opdateres hvert andet sekund'))
-        state=read(switch) if read(fan['model'])=='MacBookAir9,1' else ''
+        state=read(switch) if self.intel else ''
         self.status.set_text({'1':tr('Turbo Boost er slået fra'),'0':tr('Turbo Boost er tilladt')}.get(state,tr('Turbo Boost kan ikke styres på dette system.')))
         self.button.set_label({'0':tr('Slå Turbo Boost fra'),'1':tr('Tillad Turbo Boost igen')}.get(state,tr('Ikke tilgængelig')))
         self.button.set_sensitive(self.proc is None and state in ('0','1') and not (hot and state=='1'))

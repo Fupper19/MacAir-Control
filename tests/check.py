@@ -31,3 +31,43 @@ with tempfile.TemporaryDirectory() as d:
   if isinstance(node,ast.Call) and getattr(node.func,'id','')=='tr':
    assert len(data[node.args[0].value])==2
  print('Fan and translation checks passed')
+
+with tempfile.TemporaryDirectory() as d:
+ r=Path(d)
+ g.update(root=r,thermal=r/'thermal',model=r/'model',active=r/'active',lock=r/'lock')
+ p=r/'hwmon7'
+ p.mkdir()
+ for k,v in dict(name='macsmc_hwmon',fan1_target='2700',fan1_input='2652').items():
+  (p/k).write_text(v)
+ for model,lo,hi in [('MacBookAir8,1',2100,7600),('MacBookAir8,2',2400,7900),('MacBookAir9,1',2700,8000)]:
+  g['model'].write_text(model)
+  (p/'fan1_min').write_text(str(lo))
+  (p/'fan1_max').write_text(str(hi))
+  assert g['limit'](g['detect']())==hi
+  with patch.dict(g,temperature=lambda:86,write=Mock(wraps=g['write'])),patch('select.select',side_effect=[([],[],[]),([],[],[]),([0],[],[])]):
+   m('smart')
+   assert [c.args[1] for c in g['write'].call_args_list]==[hi,0]
+  for bad in [str(lo-1),str(hi+1)]:
+   try: m(bad)
+   except SystemExit as error: assert error.code==2
+   else: raise AssertionError(bad)
+ (p/'fan1_target').chmod(0o444)
+ assert g['limit'](p)==0
+ (p/'fan1_target').chmod(0o644)
+ (p/'fan2_input').touch()
+ assert g['limit'](p)==0
+ (p/'fan2_input').unlink()
+ (p/'fan1_min').write_text('0')
+ assert g['limit'](p)==0
+ (p/'fan1_min').write_text('2700')
+ g['model'].write_text('MacBookAir10,1')
+ assert g['limit'](p)==0 and g['monitor']()[0] is None
+ (p/'temp1_input').write_text('49000')
+ (p/'temp1_label').write_text('CPU core 1')
+ assert g['monitor']()==(49,'CPU core 1') and g['temperature']() is None
+ z=r/'thermal/thermal_zone0'
+ z.mkdir(parents=True)
+ (z/'type').write_text('soc')
+ (z/'temp').write_text('51000')
+ assert g['monitor']()==(51,'soc')
+ print('Intel profiles, read-only fallback and SoC sensors passed')
