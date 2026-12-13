@@ -1,0 +1,182 @@
+#!/usr/bin/python3 -I
+from pathlib import Path
+import subprocess,runpy
+fan=runpy.run_path('/usr/lib/macair/fan')
+import gi
+gi.require_version("Gtk","3.0")
+from gi.repository import Gtk,GLib
+
+switch=Path('/sys/devices/system/cpu/intel_pstate/no_turbo')
+def read(p):
+    try: return p.read_text().strip()
+    except OSError: return ''
+
+def temperature(root=Path('/sys/class/hwmon')):
+    values=[int(v)/1000 for d in root.glob('hwmon*') if read(d/'name')=='coretemp'
+            for f in d.glob('temp*_input') if (v:=read(f)).isdigit()]
+    return max(values,default=None)
+
+gi.require_version('GdkPixbuf','2.0')
+from gi.repository import GdkPixbuf
+import time,sys
+def svg(width,height,body):
+    loader=GdkPixbuf.PixbufLoader.new_with_type('svg')
+    loader.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">{body}</svg>'.encode())
+    loader.close()
+    return loader.get_pixbuf()
+
+import json,os,locale
+strings=json.loads(Path('/usr/lib/macair/i18n.json').read_text(encoding='utf-8'))
+lang=(os.getenv('LANGUAGE') or os.getenv('LC_ALL') or os.getenv('LC_MESSAGES') or os.getenv('LANG') or 'en')[:2].lower()
+def tr(key):
+    if lang=='da': return key
+    return strings[key][int(lang=='de')]
+
+class App(Gtk.Window):
+    def __init__(self):
+        super().__init__(title='MacAir Control 5.0')
+        self.set_icon_name('macair-control')
+        style=Gtk.CssProvider()
+        style.load_from_data(b'button {border-radius:8px; padding:6px 12px;} #smart {background-image:none;background-color:#09685e;color:white;font-weight:bold;} scale highlight {background-color:#128579;}')
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(),style,600)
+        self.set_border_width(16)
+        self.set_position(Gtk.WindowPosition.CENTER)
+        self.connect('destroy',Gtk.main_quit)
+        self.tray=Gtk.StatusIcon()
+        self.tray.connect('activate',lambda *_:self.present())
+        self.tray.set_visible(True)
+        box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7)
+        self.add(box)
+        self.temp,self.warn,self.status,self.info,self.rpm,self.msg=[Gtk.Label() for _ in range(6)]
+        self.graph=Gtk.Image()
+        self.history=[]
+        self.proc=self.job=None
+        self.state=''
+        self.scale=Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL,2700,8000,100)
+        self.scale.set_digits(0)
+        self.scale.set_value(8000)
+        self.scale.set_round_digits(0)
+        self.apply=Gtk.Button(label=tr('Brug valgt hastighed i 5 min.'))
+        self.smart=Gtk.Button(label=tr('Temperaturstyring'))
+        self.smart.set_name('smart')
+        self.auto=Gtk.Button(label=tr('Tilbage til Mac’ens automatik'))
+        for widget,action in [(self.apply,'manual'),(self.smart,'smart'),(self.auto,'auto')]:
+            widget.connect('clicked',self.startfan,action)
+        row=Gtk.Box(spacing=6)
+        for w in (self.apply,self.smart): row.pack_start(w,True,True,0)
+        self.button=Gtk.Button()
+        self.button.connect('clicked',self.change)
+        self.bootpath=Path(GLib.get_user_config_dir())/'autostart/macair-temperatur.desktop'
+        self.boot=Gtk.CheckButton(label=tr('Åbn ved login'))
+        self.boot.set_active(self.bootpath.exists())
+        self.boot.connect('toggled',self.autostart)
+        bottom=Gtk.Box(spacing=8)
+        bottom.pack_start(self.boot,True,True,0)
+        self.hidebtn=Gtk.Button(label=tr('Skjul i panelet'))
+        self.hidebtn.connect('clicked',lambda *_:self.hide())
+        bottom.pack_end(self.hidebtn,False,False,0)
+        head=Gtk.Box(spacing=10)
+        head.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale('/usr/share/pixmaps/macair-control.png',44,44,True)),False,False,0)
+        brand=Gtk.Label(xalign=0)
+        brand.set_markup('<b>MacAir Control</b>   5.0\n<small>Henrik Duus  ·  GPL-3.0</small>')
+        head.pack_start(brand,True,True,0)
+        for w in [head,self.temp,self.warn,self.graph,self.rpm,self.scale,row,
+                  Gtk.Label(label=tr('Temperaturstyring giver fuld kraft ved 85 °C\nog går tilbage til automatik ved 75 °C.')),
+                  self.auto,self.msg,Gtk.Separator(),self.status,self.button,self.info,bottom]:
+            box.pack_start(w,False,False,0)
+        self.show_all()
+        self.refresh()
+        GLib.timeout_add_seconds(2,self.refresh)
+
+    def autostart(self,b):
+        try:
+            if b.get_active():
+                self.bootpath.parent.mkdir(parents=True,exist_ok=True)
+                self.bootpath.write_text('[Desktop Entry]\nType=Application\nName=MacAir Control\nExec=/usr/bin/macair-temperatur\n')
+            else: self.bootpath.unlink(missing_ok=True)
+        except OSError: self.info.set_text(tr('Kunne ikke ændre autostart.'))
+
+    def startfan(self,b,action):
+        if self.job:
+            if action=='auto' and self.mode!='auto':
+                self.job.stdin.close()
+                self.msg.set_text(tr('Afslutter styring …'))
+            return
+        self.mode=str(round(self.scale.get_value())) if action=='manual' else action
+        try:
+            self.job=subprocess.Popen(['/usr/bin/pkexec','/usr/lib/macair/fan',self.mode],stdin=subprocess.PIPE)
+            self.msg.set_text(tr('Venter på godkendelse …'))
+            self.refresh()
+        except OSError: self.msg.set_text(tr('Kunne ikke starte godkendelse.'))
+
+    def refresh(self):
+        t=temperature()
+        p=fan['detect']()
+        speed=fan['limit'](p)
+        rpm=read(p/'fan1_input') if p else ''
+        target=read(p/'fan1_target') if p else ''
+        self.rpm.set_text(f'{tr("Blæser")}   {rpm or "–"} RPM     ·     {tr("Mål")}   {target or "–"} RPM')
+        ready=speed==8000 and read(p/'fan1_min')=='2700'
+        if self.job:
+            rc=self.job.poll()
+            if rc is not None:
+                self.job.stdin.close()
+                self.job=None
+                self.msg.set_text({0:tr('Automatik anmodet. Følg omdrejningstallet.'),5:tr('Gendannelse fejlede. Prøv automatik igen.'),7:tr('CPU-måling mangler. Styring stoppet.'),8:tr('Blæseren kører allerede hurtigere.'),3:tr('En anden styring er aktiv.')}.get(rc,tr('Afbrudt eller afvist. Kontrollér blæseren.')))
+            elif fan['active'].exists() and not self.job.stdin.closed:
+                self.msg.set_text(tr('Temperaturstyring aktiv') if self.mode=='smart' else tr('Manuel køling · fuld kraft fra 80 °C'))
+        if not ready: self.msg.set_text({'da':'Kun visning af blæser','de':'Nur Lüfteranzeige'}.get(lang,'Fan monitoring only'))
+        for w in (self.apply,self.smart,self.scale):
+            w.set_sensitive(bool(ready and not self.job and t is not None and not fan['active'].exists()))
+        self.auto.set_sensitive(bool(speed and (not self.job or self.mode!='auto')))
+        now=time.monotonic()
+        self.history=[(x,y) for x,y in self.history if now-x<=120]
+        if t!=None:self.history.append((now,t))
+        pts=' '.join(f'{391-(now-x)*3},{max(6,min(86,106-y))}' for x,y in self.history)
+        body='<rect width="400" height="106" rx="10" fill="#16293b"/>'
+        for y in (40,70,95):
+            body+=f'<path d="M31 {106-y}H393" stroke="#43576a"/><text x="6" y="{110-y}" font-size="10" fill="white">{y}°</text>'
+        body+=f'<polyline points="{pts}" fill="none" stroke="#58e1bc" stroke-width="2"/><text x="31" y="99" font-size="11" fill="white">−2 min</text><text x="362" y="99" font-size="11" fill="white">{tr("Nu")}</text>'
+        self.graph.set_from_pixbuf(svg(400,106,body))
+        num=str(round(t)) if t is not None else '–'
+        bg='#a72b21' if t and t>=85 else '#00675b'
+        self.tray.set_from_pixbuf(svg(32,32,f'<rect width="32" height="32" rx="6" fill="{bg}"/><text x="16" y="22" text-anchor="middle" fill="white" font-weight="bold" font-size="{15 if len(num)>2 else 21}">{num}</text>'))
+        self.tray.set_tooltip_text(f'CPU {num} °C · {rpm} RPM')
+        if not self.tray.is_embedded() and not self.get_visible(): self.show()
+        self.hidebtn.set_sensitive(self.tray.is_embedded())
+        hot=t is not None and t>=95
+        color='#df503b' if hot else '#209888'
+        value=tr('Ukendt') if t is None else f'{t:.1f} °C'.replace('.',',' if lang in ('da','de') else '.')
+        self.temp.set_markup(f'<span size="32000" weight="bold" foreground="{color}">{value}</span>')
+        self.warn.set_text(tr('Luk tunge programmer. Hvis varmen fortsætter\ni tomgang, så sluk og få kølingen tjekket.') if hot else
+                           tr('Kan ikke læse CPU-sensoren.') if t is None else tr('Opdateres hvert andet sekund'))
+        state=read(switch) if read(fan['model'])=='MacBookAir9,1' else ''
+        self.status.set_text({'1':tr('Turbo Boost er slået fra'),'0':tr('Turbo Boost er tilladt')}.get(state,tr('Turbo Boost kan ikke styres på dette system.')))
+        self.button.set_label({'0':tr('Slå Turbo Boost fra'),'1':tr('Tillad Turbo Boost igen')}.get(state,tr('Ikke tilgængelig')))
+        self.button.set_sensitive(self.proc is None and state in ('0','1') and not (hot and state=='1'))
+        self.state=state
+        return True
+
+    def change(self,*args):
+        if self.proc or self.state not in ('0','1'): return
+        self.target='1' if self.state=='0' else '0'
+        try:
+            self.proc=subprocess.Popen(['/usr/bin/pkexec','/usr/lib/macair/turbo',self.target])
+        except OSError:
+            self.info.set_text(tr('Kunne ikke starte godkendelse.'))
+            return
+        self.button.set_sensitive(False)
+        self.info.set_text(tr('Venter på godkendelse …'))
+        GLib.timeout_add(250,self.check)
+
+    def check(self):
+        rc=self.proc.poll()
+        if rc is None: return True
+        self.proc=None
+        self.refresh()
+        self.info.set_text(tr('Indstillingen er ændret.') if rc==0 and self.state==self.target else tr('Ændringen blev afbrudt eller afvist.'))
+        return False
+
+if __name__=='__main__':
+    app=App()
+    Gtk.main()

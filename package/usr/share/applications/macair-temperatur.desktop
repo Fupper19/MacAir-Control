@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=MacAir Control
+Exec=/usr/bin/macair-temperatur
+Icon=macair-control
+Categories=System;Monitor;
+Terminal=false

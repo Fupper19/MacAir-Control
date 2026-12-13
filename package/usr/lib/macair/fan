@@ -1,0 +1,80 @@
+#!/usr/bin/python3 -I
+from pathlib import Path
+import sys,time,signal,fcntl
+root=Path('/sys/class/hwmon')
+model=Path('/sys/class/dmi/id/product_name')
+lock=Path('/run/macair-temperatur.lock')
+active=Path('/run/macair-max-active')
+def read(p):
+    try: return p.read_text().strip()
+    except OSError: return ''
+
+def detect():
+    for d in root.glob('hwmon*'):
+        if read(d/'name').replace('-','_').startswith('macsmc') and (d/'fan1_input').exists():
+            return d
+
+def limit(p):
+    if not p or read(model)!='MacBookAir9,1': return 0
+    try:
+        low,high,rpm=[int(read(p/('fan1_'+k))) for k in ('min','max','input')]
+        if low==2700 and high==8000 and rpm>=0 and (p/'fan1_target').stat().st_mode & 0o200:
+            return high
+    except (ValueError,OSError): pass
+    return 0
+
+def write(p,n):
+    with (p/'fan1_target').open('w') as f: f.write(str(n)+'\n')
+
+def restore(p):
+    for i in range(3):
+        try:
+            write(p,0)
+            active.unlink(missing_ok=True)
+            return
+        except OSError: time.sleep(.2)
+    sys.exit(5)
+
+import select
+def temperature():
+    values=[int(v)/1000 for d in root.glob('hwmon*') if read(d/'name')=='coretemp'
+            for f in d.glob('temp*_input') if (v:=read(f)).isdigit()]
+    return max(values,default=None)
+
+def decision(action,t,last,hi):
+    if t is None or not 1<t<130: sys.exit(7)
+    if action=='smart':
+        return hi if t>=85 or (last and t>75) else 0
+    return hi if t>=80 or last==hi else int(action)
+
+def main(action):
+    p=detect()
+    hi=limit(p)
+    if not hi: sys.exit(2)
+    if action not in ('smart','auto') and not (action.isdecimal() and int(read(p/'fan1_min'))<=int(action)<=hi): sys.exit(2)
+    with lock.open('a') as fd:
+        fcntl.flock(fd,fcntl.LOCK_EX)
+        if action=='auto': return restore(p)
+        if active.exists(): sys.exit(3)
+        for sig in (signal.SIGHUP,signal.SIGTERM,signal.SIGINT):
+            signal.signal(sig,lambda *_:sys.exit(6))
+        token=str(time.monotonic_ns())
+        end=time.clock_gettime(time.CLOCK_BOOTTIME)+300
+        last=0
+        try:
+            active.write_text(token)
+            while read(active)==token:
+                if select.select([0],[],[],0)[0]: break
+                if action!='smart' and time.clock_gettime(time.CLOCK_BOOTTIME)>=end: break
+                speed=decision(action,temperature(),last,hi)
+                if speed!=last:
+                    if speed and speed<hi and not last and max(int(read(p/'fan1_input')),int(read(p/'fan1_target')))>speed: sys.exit(8)
+                    write(p,speed)
+                    last=speed
+                fcntl.flock(fd,fcntl.LOCK_UN)
+                select.select([0],[],[],1)
+                fcntl.flock(fd,fcntl.LOCK_EX)
+        finally:
+            fcntl.flock(fd,fcntl.LOCK_EX)
+            if read(active)==token: restore(p)
+if __name__=='__main__': main(sys.argv[1])

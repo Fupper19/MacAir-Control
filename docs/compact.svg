@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+<rect width="128" height="128" rx="29" fill="#102539"/>
+<g fill="#4be1ca">
+<path id="a" d="M56 48Q40 13 77 13Q98 16 91 28Q76 32 71 48Z"/>
+<g xmlns:xlink="http://www.w3.org/1999/xlink">
+<use xlink:href="#a" transform="rotate(72 64 64)"/>
+<use xlink:href="#a" transform="rotate(144 64 64)"/>
+<use xlink:href="#a" transform="rotate(216 64 64)"/>
+<use xlink:href="#a" transform="rotate(288 64 64)"/>
+</g></g><circle cx="64" cy="64" r="13" fill="#ffad54"/></svg>

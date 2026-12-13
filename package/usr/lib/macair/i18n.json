@@ -1,0 +1,138 @@
+{
+  "Brug valgt hastighed i 5 min.": [
+    "Apply for 5 minutes",
+    "5 Minuten anwenden"
+  ],
+  "Temperaturstyring": [
+    "Thermal control",
+    "Temperaturregelung"
+  ],
+  "Tilbage til Mac’ens automatik": [
+    "Restore Mac automatic control",
+    "Mac-Automatik wiederherstellen"
+  ],
+  "Åbn ved login": [
+    "Open at login",
+    "Beim Anmelden öffnen"
+  ],
+  "Skjul i panelet": [
+    "Hide to tray",
+    "Im Panel ausblenden"
+  ],
+  "Temperaturstyring giver fuld kraft ved 85 °C\nog går tilbage til automatik ved 75 °C.": [
+    "Thermal control uses full speed at 85 °C\nand restores automatic control at 75 °C.",
+    "Volle Leistung ab 85 °C, zurück zur\nAutomatik bei 75 °C."
+  ],
+  "Kunne ikke ændre autostart.": [
+    "Could not change startup settings.",
+    "Autostart konnte nicht geändert werden."
+  ],
+  "Afslutter styring …": [
+    "Stopping …",
+    "Wird beendet …"
+  ],
+  "Venter på godkendelse …": [
+    "Waiting for approval …",
+    "Warte auf Bestätigung …"
+  ],
+  "Kunne ikke starte godkendelse.": [
+    "Could not start authentication.",
+    "Anmeldung fehlgeschlagen."
+  ],
+  "Automatik anmodet. Følg omdrejningstallet.": [
+    "Automatic mode requested. Check RPM.",
+    "Automatik angefordert. Drehzahl prüfen."
+  ],
+  "Gendannelse fejlede. Prøv automatik igen.": [
+    "Restore failed. Retry automatic mode.",
+    "Fehler. Automatik erneut anfordern."
+  ],
+  "CPU-måling mangler. Styring stoppet.": [
+    "No CPU reading. Control stopped.",
+    "Kein CPU-Wert. Regelung gestoppt."
+  ],
+  "Blæseren kører allerede hurtigere.": [
+    "Fan speed or target already higher.",
+    "Drehzahl oder Zielwert bereits höher."
+  ],
+  "En anden styring er aktiv.": [
+    "Another controller is active.",
+    "Andere Regelung aktiv."
+  ],
+  "Afbrudt eller afvist. Kontrollér blæseren.": [
+    "Cancelled or denied. Check fan.",
+    "Abgebrochen oder abgelehnt. Lüfter prüfen."
+  ],
+  "Temperaturstyring aktiv": [
+    "Thermal control active",
+    "Temperaturregelung aktiv"
+  ],
+  "Manuel køling · fuld kraft fra 80 °C": [
+    "Manual · full speed from 80 °C",
+    "Manuell · volle Leistung ab 80 °C"
+  ],
+  "Kontrollér macsmc-driver og blæsergrænser.": [
+    "Fan monitoring only",
+    "Nur Lüfteranzeige"
+  ],
+  "Ukendt": [
+    "Unknown",
+    "Unbekannt"
+  ],
+  "Luk tunge programmer. Hvis varmen fortsætter\ni tomgang, så sluk og få kølingen tjekket.": [
+    "Close demanding apps. If still hot at idle,\nshut down and have cooling checked.",
+    "Bei anhaltender Hitze im Leerlauf ausschalten\nund Kühlung prüfen lassen."
+  ],
+  "Kan ikke læse CPU-sensoren.": [
+    "CPU sensor unavailable.",
+    "CPU-Sensor nicht verfügbar."
+  ],
+  "Opdateres hvert andet sekund": [
+    "Updates every two seconds",
+    "Aktualisierung alle zwei Sekunden"
+  ],
+  "Turbo Boost er slået fra": [
+    "Turbo Boost disabled",
+    "Turbo Boost deaktiviert"
+  ],
+  "Turbo Boost er tilladt": [
+    "Turbo Boost allowed",
+    "Turbo Boost erlaubt"
+  ],
+  "Turbo Boost kan ikke styres på dette system.": [
+    "Turbo control unavailable.",
+    "Turbo-Steuerung nicht verfügbar."
+  ],
+  "Slå Turbo Boost fra": [
+    "Disable Turbo Boost",
+    "Turbo Boost deaktivieren"
+  ],
+  "Tillad Turbo Boost igen": [
+    "Allow Turbo Boost",
+    "Turbo Boost erlauben"
+  ],
+  "Ikke tilgængelig": [
+    "Unavailable",
+    "Nicht verfügbar"
+  ],
+  "Indstillingen er ændret.": [
+    "Setting changed.",
+    "Einstellung geändert."
+  ],
+  "Ændringen blev afbrudt eller afvist.": [
+    "Change cancelled or denied.",
+    "Änderung abgebrochen oder abgelehnt."
+  ],
+  "Blæser": [
+    "Fan",
+    "Lüfter"
+  ],
+  "Mål": [
+    "Target",
+    "Ziel"
+  ],
+  "Nu": [
+    "Now",
+    "Jetzt"
+  ]
+}
