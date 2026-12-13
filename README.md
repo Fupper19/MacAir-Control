@@ -1,6 +1,10 @@
 <img src="package/usr/share/pixmaps/macair-control.png" width="100" alt="MacAir Control fan">
 
-# MacAir Control 5.0
+# MacAir Control 5.0 preview
+
+[![Downloads of the 5.0 preview Debian package](https://img.shields.io/github/downloads/Fupper19/MacAir-Control/v5.0-preview/MacAir-Control-5.deb?label=Downloads&color=168054)](https://github.com/Fupper19/MacAir-Control/releases/tag/v5.0-preview)
+
+[**Download MacAir Control 5.0 (.deb)**](https://github.com/Fupper19/MacAir-Control/releases/download/v5.0-preview/MacAir-Control-5.deb) · [Compatibility](#compatibility) · [Installation](#install-on-linux-mint-223)
 
 A small GTK 3 desktop utility by Henrik Duus, developed with AI assistance for an Intel MacBook Air running Linux Mint. GPL-3.0-only. Independent community project.
 
@@ -18,7 +22,7 @@ Henrik reported success with 4.0 on Linux Mint 22.3 Cinnamon. Version 5 is a pre
 
 ## Install on Linux Mint 22.3
 
-Restore automatic cooling and quit older versions first. Download [MacAir-Control-5.deb](https://github.com/Fupper19/MacAir-Control/raw/refs/heads/main/MacAir-Control-5.deb) and [SHA256SUMS](https://github.com/Fupper19/MacAir-Control/raw/refs/heads/main/SHA256SUMS). The preview package is unsigned. Open a terminal in the download folder.
+Restore automatic cooling and quit older versions first. Download [MacAir-Control-5.deb](https://github.com/Fupper19/MacAir-Control/releases/download/v5.0-preview/MacAir-Control-5.deb) and [SHA256SUMS](https://github.com/Fupper19/MacAir-Control/releases/download/v5.0-preview/SHA256SUMS). The preview package is unsigned. Open a terminal in the download folder.
 
     sha256sum -c SHA256SUMS
     sudo apt install ./MacAir-Control-5.deb
