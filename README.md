@@ -1,10 +1,10 @@
 <img src="package/usr/share/pixmaps/macair-control.png" width="100" alt="MacAir Control fan">
 
-# MacAir Control 5.1
+# MacAir Control 5.2
 
-[![Downloads of the 5.1 Debian package](https://img.shields.io/github/downloads/Fupper19/MacAir-Control/v5.1/MacAir-Control-5.1.deb?label=5.1%20downloads&color=168054)](https://github.com/Fupper19/MacAir-Control/releases/tag/v5.1) [![YouTube views and likes](docs/youtube.svg)](https://youtu.be/BHI_t6fdQI4) [![GitHub stars](https://img.shields.io/github/stars/Fupper19/MacAir-Control?style=flat&label=Stars&color=956300)](https://github.com/Fupper19/MacAir-Control/stargazers)
+[![Downloads of the 5.2 Debian package](https://img.shields.io/github/downloads/Fupper19/MacAir-Control/v5.2/MacAir-Control-5.2.deb?label=5.2%20downloads&color=168054)](https://github.com/Fupper19/MacAir-Control/releases/tag/v5.2) [![YouTube views and likes](docs/youtube.svg)](https://youtu.be/BHI_t6fdQI4) [![GitHub stars](https://img.shields.io/github/stars/Fupper19/MacAir-Control?style=flat&label=Stars&color=956300)](https://github.com/Fupper19/MacAir-Control/stargazers)
 
-[**Download MacAir Control 5.1 (.deb)**](https://github.com/Fupper19/MacAir-Control/releases/download/v5.1/MacAir-Control-5.1.deb) · [Compatibility](#compatibility) · [Installation](#install-on-linux-mint-223)
+[**Download MacAir Control 5.2 (.deb)**](https://github.com/Fupper19/MacAir-Control/releases/download/v5.2/MacAir-Control-5.2.deb) · [Compatibility](#compatibility) · [Installation](#install-on-linux-mint-223)
 
 A small GTK 3 desktop utility by Henrik Duus, developed with AI assistance for an Intel MacBook Air running Linux Mint. GPL-3.0-only. Independent community project.
 
@@ -24,10 +24,10 @@ Model reference [Apple](https://support.apple.com/da-dk/102869). The graph uses 
 
 ## Install on Linux Mint 22.3
 
-Restore automatic cooling and quit older versions first. Download the .deb and [SHA256SUMS-5.1](https://github.com/Fupper19/MacAir-Control/releases/download/v5.1/SHA256SUMS-5.1) into the same folder and open a terminal there. The unsigned package contains Python scripts and uses the distribution's native GTK packages.
+Restore automatic cooling and quit older versions first. Download the .deb and [SHA256SUMS-5.2](https://github.com/Fupper19/MacAir-Control/releases/download/v5.2/SHA256SUMS-5.2) into the same folder and open a terminal there. The unsigned package contains Python scripts and uses the distribution's native GTK packages.
 
-    sha256sum -c SHA256SUMS-5.1
-    sudo apt install ./MacAir-Control-5.1.deb
+    sha256sum -c SHA256SUMS-5.2
+    sudo apt install ./MacAir-Control-5.2.deb
 
 For monitoring without installation, run `python3 -I package/usr/bin/macair-temperatur` from the source directory with GTK 3, PyGObject, GdkPixbuf and SVG support. This also works outside Debian packaging when those dependencies are present. Login startup is disabled in portable mode.
 
@@ -46,3 +46,11 @@ Disable login startup, restore automatic cooling, undo any Turbo change and quit
 ## Build and contribute
 
 Run `sh build.sh` with Python 3.10+ and dpkg-deb on Linux. All source is under package. The build runs tests/check.py on fake sensor files. No system fan is touched by the tests. Report model identifier, distro, kernel, desktop, observed behavior and expected behavior. Remove serial numbers and personal details. Translations live in package/usr/lib/macair/i18n.json. Please include tests for hardware changes. Do not publish sensitive security reports as public issues.
+
+## Updates since 5.2
+
+Install 5.2 manually once. The installed app checks the public GitHub releases API on startup and roughly every 24 hours while running. GitHub receives the request and your IP address. No sensor readings are sent. Disable daily checks under Updates or check manually at any time. Portable monitoring does not check for updates.
+
+Only newer stable releases with the expected .deb and SHA256SUMS files are offered. Restore automatic fan control before downloading. After approval, the app verifies SHA-256, package name, architecture and version, then asks before closing and opening GDebi or the default desktop installer. Confirm installation there and reopen MacAir Control. Files are stored under the user cache directory in macair-control. The checksum detects corruption but is hosted alongside the unsigned package. It does not authenticate the publisher independently.
+
+For maintainers, keep the vX.Y release tag, MacAir-Control-X.Y.deb, SHA256SUMS-X.Y, Debian version X.Y-1 and architecture all in sync with CURRENT in updates.py.

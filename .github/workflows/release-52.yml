@@ -1,0 +1,28 @@
+name: Publish MacAir Control 5.2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-52.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          sh build.sh
+          sha256sum -c SHA256SUMS-5.2
+          test "$(dpkg-deb -f MacAir-Control-5.2.deb Version)" = 5.2-1
+      - name: Publish stable release and verify assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          gh release create v5.2 MacAir-Control-5.2.deb SHA256SUMS-5.2 --target "$GITHUB_SHA" --latest --title "MacAir Control 5.2" --notes-file docs/Release.md
+          gh release view v5.2 --json assets,isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease == false and ([.assets[] | select(.state == "uploaded") | .name] | contains(["MacAir-Control-5.2.deb","SHA256SUMS-5.2"]))' | grep -Fx true
+          gh api repos/Fupper19/MacAir-Control/releases/latest --jq '.tag_name' | grep -Fx v5.2

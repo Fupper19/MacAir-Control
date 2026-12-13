@@ -134,5 +134,49 @@
   "Nu": [
     "Now",
     "Jetzt"
+  ],
+  "Opdateringer": [
+    "Updates",
+    "Updates"
+  ],
+  "Søg dagligt på GitHub": [
+    "Check GitHub daily",
+    "Täglich auf GitHub prüfen"
+  ],
+  "Luk": [
+    "Close",
+    "Schließen"
+  ],
+  "Søg efter opdateringer": [
+    "Check for updates",
+    "Nach Updates suchen"
+  ],
+  "Hent": [
+    "Download",
+    "Herunterladen"
+  ],
+  "Kunne ikke gemme valget.": [
+    "Could not save setting.",
+    "Speichern fehlgeschlagen."
+  ],
+  "Kontrol mislykkedes. Prøv igen senere.": [
+    "Check failed. Please try again later.",
+    "Prüfung fehlgeschlagen. Später erneut versuchen."
+  ],
+  "Du har den nyeste version.": [
+    "You are up to date.",
+    "Die Version ist aktuell."
+  ],
+  "Hent og kontrollér version {}?": [
+    "Download and verify version {}?",
+    "Version {} herunterladen und prüfen?"
+  ],
+  "Gendan automatisk køling først.": [
+    "Restore automatic cooling first.",
+    "Zuerst automatische Kühlung wiederherstellen."
+  ],
+  "SHA-256 stemmer. Luk appen og åbn installationen?": [
+    "SHA-256 matches. Close the app and open the installer?",
+    "SHA-256 stimmt überein. App schließen und Installation öffnen?"
   ]
 }

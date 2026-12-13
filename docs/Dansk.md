@@ -1,6 +1,6 @@
 # Kom i gang med MacAir Control
 
-Vælg først automatisk køling i den gamle app og luk den. Dobbeltklik på MacAir-Control-5.1.deb og vælg Installer eller Opgrader. Find MacAir Control i menuen. Hvis installationen driller, kan du åbne en terminal i downloadmappen og køre `sudo apt install ./MacAir-Control-5.1.deb`.
+Vælg først automatisk køling i den gamle app og luk den. Dobbeltklik på MacAir-Control-5.2.deb og vælg Installer eller Opgrader. Find MacAir Control i menuen. Hvis installationen driller, kan du åbne en terminal i downloadmappen og køre `sudo apt install ./MacAir-Control-5.2.deb`.
 
 1. Se temperaturen og omdrejningerne, før du ændrer noget. Grafen viser de seneste to minutter.
 2. Vælg Temperaturstyring for fuld fart ved 85 °C og Mac’ens automatik ved 75 °C. Login åbner kun appen.
@@ -12,3 +12,7 @@ Brug kun én blæserapp ad gangen. Intel-modeller fra 2018, 2019 og 2020 kan sty
 Slå Åbn ved login fra, gendan automatik og tidligere Turbo-valg, luk appen og fjern med `sudo apt remove macair-temperatur`.
 
 På en MacBook Air fra 2019 med Intel-processor har projektets ejer testet temperaturmåling, manuel og temperaturstyret blæserregulering, Turbo Boost og temperaturgraf i version 5.1. Alle fem funktioner virkede på den testede maskine.
+
+## Opdateringer fra version 5.2
+
+Installér først 5.2 manuelt. Appen spørger GitHub efter nye stabile versioner cirka én gang i døgnet, mens den kører. GitHub modtager din IP-adresse, men ingen temperaturmålinger. Under Opdateringer kan du slå daglig kontrol fra eller selv søge. Gendan automatisk køling før download. Efter kontrol af filen beder appen om lov til at lukke og åbne installationsprogrammet. Godkend installationen dér og åbn appen igen. Den bærbare udgave søger ikke efter opdateringer.

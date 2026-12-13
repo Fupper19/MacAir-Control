@@ -1,6 +1,6 @@
 # MacAir Control installieren
 
-Zuerst die Mac-Automatik wiederherstellen und die alte App schließen. MacAir-Control-5.1.deb doppelt anklicken. Alternativ im Downloadordner `sudo apt install ./MacAir-Control-5.1.deb` ausführen. MacAir Control im Menü starten.
+Zuerst die Mac-Automatik wiederherstellen und die alte App schließen. MacAir-Control-5.2.deb doppelt anklicken. Alternativ im Downloadordner `sudo apt install ./MacAir-Control-5.2.deb` ausführen. MacAir Control im Menü starten.
 
 Intel-Modelle von 2018, 2019 und 2020 unterstützen einen Lüfter mit passendem macsmc-Treiber und CPU-Sensor. Auf Apple Silicon werden nur verfügbare CPU- oder SoC-Messwerte angezeigt. Das Symbol im Panel hängt von der Desktop-Umgebung ab.
 
@@ -11,3 +11,7 @@ Nur eine Lüftersteuerung gleichzeitig verwenden. Vor Ruhezustand und Beenden di
 Zur Deinstallation Autostart deaktivieren, Automatik und frühere Turbo-Einstellung wiederherstellen, App schließen und `sudo apt remove macair-temperatur` ausführen.
 
 Der Projektinhaber hat Version 5.1 auf einem Intel MacBook Air von 2019 getestet. Temperaturanzeige, manuelle und temperaturabhängige Lüftersteuerung, Turbo Boost und Temperaturdiagramm funktionierten auf diesem Gerät.
+
+## Updates ab Version 5.2
+
+5.2 einmal manuell installieren. Die installierte App fragt GitHub etwa einmal täglich nach stabilen Versionen. GitHub erhält die IP-Adresse, aber keine Messwerte. Unter Updates kann man die tägliche Suche ausschalten oder manuell suchen. Vor dem Download die Lüfterautomatik wiederherstellen. Nach der Prüfung das Öffnen des Installationsprogramms bestätigen, dort die Installation genehmigen und die App erneut öffnen. Die portable Ausgabe sucht nicht nach Updates.

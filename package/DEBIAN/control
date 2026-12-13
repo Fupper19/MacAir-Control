@@ -1,6 +1,7 @@
 Package: macair-temperatur
-Version: 5.1-1
+Version: 5.2-1
 Architecture: all
 Maintainer: Henrik Duus <noreply@users.noreply.github.com>
 Depends: python3, python3-gi, gir1.2-gtk-3.0, pkexec, librsvg2-common
+Recommends: gdebi
 Description: MacAir Control - MacBook Air sensor monitor and Intel fan controls

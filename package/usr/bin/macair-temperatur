@@ -1,9 +1,10 @@
 #!/usr/bin/python3 -I
 from pathlib import Path
-import subprocess,runpy
+import subprocess,runpy,threading
 prefix=Path(__file__).resolve().parents[1]
 portable=prefix!=Path('/usr')
 fan=runpy.run_path(str(prefix/'lib/macair/fan'))
+updates=runpy.run_path(str(prefix/'lib/macair/updates.py'))
 import gi
 gi.require_version("Gtk","3.0")
 from gi.repository import Gtk,GLib
@@ -31,7 +32,7 @@ def tr(key):
 
 class App(Gtk.Window):
     def __init__(self):
-        super().__init__(title='MacAir Control 5.1')
+        super().__init__(title='MacAir Control 5.2')
         self.set_icon_name('macair-control')
         style=Gtk.CssProvider()
         style.load_from_data(b'button {border-radius:8px; padding:6px 12px;} #smart {background-image:none;background-color:#09685e;color:white;font-weight:bold;} scale highlight {background-color:#128579;}')
@@ -70,13 +71,14 @@ class App(Gtk.Window):
         self.boot.connect('toggled',self.autostart)
         bottom=Gtk.Box(spacing=8)
         bottom.pack_start(self.boot,True,True,0)
+        if not portable: self.setup_updates(bottom)
         self.hidebtn=Gtk.Button(label=tr('Skjul i panelet'))
         self.hidebtn.connect('clicked',lambda *_:self.hide())
         bottom.pack_end(self.hidebtn,False,False,0)
         head=Gtk.Box(spacing=10)
         head.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(prefix/'share/pixmaps/macair-control.png'),44,44,True)),False,False,0)
         brand=Gtk.Label(xalign=0)
-        brand.set_markup('<b>MacAir Control</b>   5.1\n<small>Henrik Duus  ·  GPL-3.0</small>')
+        brand.set_markup('<b>MacAir Control</b>   5.2\n<small>Henrik Duus  ·  GPL-3.0</small>')
         head.pack_start(brand,True,True,0)
         self.device=Gtk.Label()
         self.intel=not portable and read(fan['model']) in fan['intel_models']
@@ -90,6 +92,116 @@ class App(Gtk.Window):
         self.show_all()
         self.refresh()
         GLib.timeout_add_seconds(2,self.refresh)
+
+    def setup_updates(self, bottom):
+        self.prefs=Path(GLib.get_user_config_dir())/'macair-control'
+        self.off=self.prefs/'updates-off'
+        self.stamp=self.prefs/'checked'
+        self.busy=False
+        self.new=None
+        self.up=Gtk.Button(label=tr('Opdateringer'))
+        self.up.connect('clicked',self.options)
+        bottom.pack_start(self.up,False,False,0)
+        GLib.timeout_add_seconds(8,self.scheduled)
+        GLib.timeout_add_seconds(900,self.periodic)
+
+    def periodic(self):
+        self.scheduled()
+        return True
+
+    def scheduled(self):
+        try: last=self.stamp.stat().st_mtime
+        except OSError: last=0
+        if not self.busy and not self.off.exists() and updates['due'](last,time.time()):
+            self.check_release(False)
+        return False
+
+    def options(self,*args):
+        d=Gtk.Dialog(title=tr('Opdateringer'),transient_for=self,modal=True)
+        d.set_border_width(14)
+        auto=Gtk.CheckButton(label=tr('Søg dagligt på GitHub'))
+        auto.set_active(not self.off.exists())
+        d.get_content_area().add(auto)
+        d.add_button(tr('Luk'),0)
+        d.add_button(tr('Søg efter opdateringer'),1)
+        if self.new: d.add_button(tr('Hent')+' '+self.new,2)
+        d.show_all()
+        result=d.run()
+        enabled=auto.get_active()
+        d.destroy()
+        try:
+            self.prefs.mkdir(parents=True,exist_ok=True)
+            if enabled: self.off.unlink(missing_ok=True)
+            else: self.off.touch()
+        except OSError: self.message(tr('Kunne ikke gemme valget.'))
+        if result==1: self.check_release(True)
+        elif result==2: self.get_package(self.new)
+
+    def message(self,msg,ask=False):
+        d=Gtk.MessageDialog(transient_for=self,modal=True,text='MacAir Control',
+                            buttons=Gtk.ButtonsType.YES_NO if ask else Gtk.ButtonsType.OK)
+        d.format_secondary_text(msg)
+        result=d.run()
+        d.destroy()
+        return result==Gtk.ResponseType.YES
+
+    def background(self,task,done,manual):
+        if self.busy: return
+        self.busy=True
+        self.up.set_sensitive(False)
+        self.up.set_label('…')
+        def finish(ok,value):
+            self.busy=False
+            self.up.set_sensitive(True)
+            self.up.set_label(tr('Opdateringer') if not self.new else '↑ '+self.new)
+            if ok: done(value)
+            elif manual: self.message(tr('Kontrol mislykkedes. Prøv igen senere.'))
+            return False
+        def worker():
+            try: value=task()
+            except Exception:
+                GLib.idle_add(finish,False,None)
+            else: GLib.idle_add(finish,True,value)
+        threading.Thread(target=worker,daemon=True).start()
+
+    def check_release(self,manual):
+        try:
+            self.prefs.mkdir(parents=True,exist_ok=True)
+            self.stamp.touch()
+        except OSError:
+            if not manual: return
+        def result(v):
+            self.new=v
+            self.up.set_label('↑ '+v if v else tr('Opdateringer'))
+            if not v:
+                if manual: self.message(tr('Du har den nyeste version.'))
+                return
+            if not manual and self.off.exists(): return
+            self.present()
+            if self.message(tr('Hent og kontrollér version {}?').format(v),True):
+                self.get_package(v)
+        self.background(updates['latest'],result,manual)
+
+    def get_package(self,v):
+        if self.job or self.proc or fan['active'].exists():
+            self.message(tr('Gendan automatisk køling først.'))
+            return
+        def install(file):
+            if self.job or self.proc or fan['active'].exists():
+                self.message(tr('Gendan automatisk køling først.'))
+                return
+            if not self.message(tr('SHA-256 stemmer. Luk appen og åbn installationen?'),True):
+                return
+            try:
+                if Path('/usr/bin/gdebi-gtk').is_file():
+                    subprocess.Popen(['/usr/bin/gdebi-gtk',str(file)])
+                else:
+                    subprocess.Popen(['/usr/bin/xdg-open',str(file)])
+            except OSError:
+                self.message(str(file))
+                return
+            self.destroy()
+        self.background(lambda:updates['download'](v,Path(GLib.get_user_cache_dir())/'macair-control'),install,True)
 
     def autostart(self,b):
         try:

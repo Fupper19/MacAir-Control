@@ -1,5 +1,9 @@
-# MacAir Control 5.1
+# MacAir Control 5.2
 
-Experimental Intel Air 2018–2020 support, driver-specific fan limits and a read-only CPU/SoC view for Linux on Apple Silicon. The project owner tested 5.1 on a 2019 Intel MacBook Air and confirmed all five features listed in the README. Other 5.1 profiles have only been simulated. See README for installation and hardware requirements.
+Install this version manually once. Restore automatic cooling and quit the previous app first.
 
-Restore automatic cooling and quit the old app before upgrading. Download the unsigned .deb and SHA256SUMS-5.1 below.
+* Daily checks for newer stable GitHub releases, with an off switch and manual search.
+* Download after confirmation. SHA-256 and Debian package metadata are checked before opening the desktop installer.
+* Installation still requires your approval. GDebi is recommended on Linux Mint.
+
+The package is unsigned. The checksums come from this same release. The updater was tested with simulated releases and a real Debian package. Desktop installation still needs hardware testing.
