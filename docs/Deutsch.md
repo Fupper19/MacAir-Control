@@ -1,6 +1,6 @@
 # MacAir Control installieren
 
-Zuerst die Mac-Automatik wiederherstellen und die alte App schließen. ZIP entpacken und MacAir-Control-5.1.deb doppelt anklicken. Alternativ im entpackten Ordner `sudo apt install ./MacAir-Control-5.1.deb` ausführen. MacAir Control im Menü starten.
+Zuerst die Mac-Automatik wiederherstellen und die alte App schließen. MacAir-Control-5.1.deb doppelt anklicken. Alternativ im Downloadordner `sudo apt install ./MacAir-Control-5.1.deb` ausführen. MacAir Control im Menü starten.
 
 Intel-Modelle von 2018, 2019 und 2020 unterstützen einen Lüfter mit passendem macsmc-Treiber und CPU-Sensor. Auf Apple Silicon werden nur verfügbare CPU- oder SoC-Messwerte angezeigt. Das Symbol im Panel hängt von der Desktop-Umgebung ab.
 
