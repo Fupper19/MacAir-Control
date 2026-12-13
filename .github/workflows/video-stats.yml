@@ -1,0 +1,43 @@
+name: YouTube statistics
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 */6 * * *'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/video-stats.yml']
+permissions:
+  contents: write
+concurrency: video-stats
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Read public video statistics and update badges
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import urllib.request as web, xml.etree.ElementTree as ET, json,base64,os
+          from pathlib import Path
+          channel='UCIuQ00qJ5P8Mqx3WnWHZVsg'
+          feed=ET.fromstring(web.urlopen('https://www.youtube.com/feeds/videos.xml?channel_id='+channel,timeout=30).read())
+          video=next(e for e in feed.findall('{*}entry') if e.findtext('{*}videoId')=='BHI_t6fdQI4')
+          views=int(video.find('.//{*}statistics').attrib['views'])
+          rating=video.find('.//{*}starRating')
+          likes=int(rating.attrib['count'])
+          if likes and float(rating.attrib['average'])!=5: raise ValueError('Ambiguous rating')
+          print('Views',views,'Likes',likes)
+          url='https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/contents/docs/youtube.svg'
+          headers={'Authorization':'Bearer '+os.environ['GH_TOKEN']}
+          svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="270" height="20" role="img" aria-label="YouTube views {views}, likes {likes}"><g fill="#555"><rect width="146" height="20" rx="3"/><rect x="152" width="118" height="20" rx="3"/></g><g fill="#ba2435"><rect x="91" width="55" height="20" rx="3"/><rect x="211" width="59" height="20" rx="3"/></g><g fill="white" text-anchor="middle" font-family="Verdana,sans-serif" font-size="11"><text x="46" y="14">YouTube views</text><text x="118" y="14">{views}</text><text x="182" y="14">Likes</text><text x="240" y="14">{likes}</text></g></svg>'
+          data={'message':'Refresh YouTube statistics','content':base64.b64encode(svg.encode()).decode()}
+          try:
+              old=json.load(web.urlopen(web.Request(url,headers=headers)))
+              if base64.b64decode(old['content'])==svg.encode(): quit()
+              data['sha']=old['sha']
+          except web.HTTPError as error:
+              if error.code!=404: raise
+          print(web.urlopen(web.Request(url,headers=headers,method='PUT',data=json.dumps(data).encode())).status)
+          PY
