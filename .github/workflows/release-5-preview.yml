@@ -1,0 +1,29 @@
+name: Publish 5.0 preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-5-preview.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          echo 'e085f8fd15e168ea9b95a6bff38ae0c6f279b4dc6ca2f27e6372e93f3ef9360f  MacAir-Control-5.deb' | sha256sum -c -
+          sha256sum -c SHA256SUMS
+          python3 tests/check.py
+      - name: Publish and verify release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          if ! gh release view v5.0-preview >/dev/null 2>&1; then
+            gh release create v5.0-preview MacAir-Control-5.deb SHA256SUMS --target "$GITHUB_SHA" --prerelease --title "MacAir Control 5.0 preview" --notes-file docs/Release.md
+          fi
+          gh release view v5.0-preview --json assets,isDraft,isPrerelease --jq '.isDraft == false and .isPrerelease and ([.assets[] | select(.state == "uploaded") | .name] | contains(["MacAir-Control-5.deb","SHA256SUMS"]))' | grep -Fx true
