@@ -10,3 +10,5 @@ Vælg først automatisk køling i den gamle app og luk den. Pak ZIP-filen ud. Do
 Brug kun én blæserapp ad gangen. Intel-modeller fra 2018, 2019 og 2020 kan styre én blæser med kompatibel macsmc-driver og CPU-sensor. På Apple Silicon viser appen kun tilgængelige CPU- eller SoC-målinger. Version 5 er en prøveudgave. Panelikonet afhænger af skrivebordet.
 
 Slå Åbn ved login fra, gendan automatik og tidligere Turbo-valg, luk appen og fjern med `sudo apt remove macair-temperatur`.
+
+På en MacBook Air fra 2019 med Intel-processor har projektets ejer testet temperaturmåling, manuel og temperaturstyret blæserregulering, Turbo Boost og temperaturgraf i version 5.1. Alle fem funktioner virkede på den testede maskine.

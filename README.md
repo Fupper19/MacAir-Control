@@ -20,7 +20,7 @@ A small GTK 3 desktop utility by Henrik Duus, developed with AI assistance for a
 
 Model reference [Apple](https://support.apple.com/da-dk/102869). The graph uses the highest available matching reading. A missing reading is shown as unknown. Do not combine fan controllers.
 
-Henrik reported success with 4.0 on Linux Mint 22.3 Cinnamon. Version 5 is a preview tested with simulated readings. The graphical interface and controls need hardware testing. Tray support depends on the desktop.
+**Hardware test · 5.1 preview** — The project owner confirmed temperature readings, manual fan control, thermal control, Turbo Boost switching and the temperature graph on one Intel MacBook Air (2019, MacBookAir8,2). The 2018 and 2020 Intel profiles have simulated coverage for 5.1. The earlier 2020 hardware report was for version 4.0. Apple Silicon monitoring still needs hardware testing. Tray support depends on the desktop.
 
 ## Install on Linux Mint 22.3
 

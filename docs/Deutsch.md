@@ -9,3 +9,5 @@ Die Temperaturregelung fordert bei 85 °C volle Drehzahl an und gibt bei 75 °C 
 Nur eine Lüftersteuerung gleichzeitig verwenden. Vor Ruhezustand und Beenden die Mac-Automatik wiederherstellen. Bei Fehler erneut versuchen und dann neu starten. Bei anhaltend fast 100 °C im Leerlauf ausschalten und die Kühlung prüfen lassen. Turbo Boost wird separat gesteuert.
 
 Zur Deinstallation Autostart deaktivieren, Automatik und frühere Turbo-Einstellung wiederherstellen, App schließen und `sudo apt remove macair-temperatur` ausführen.
+
+Der Projektinhaber hat Version 5.1 auf einem Intel MacBook Air von 2019 getestet. Temperaturanzeige, manuelle und temperaturabhängige Lüftersteuerung, Turbo Boost und Temperaturdiagramm funktionierten auf diesem Gerät.
