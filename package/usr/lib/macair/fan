@@ -31,31 +31,102 @@ def monitor():
            any(k in label.lower() for k in ('cpu','soc','die','p-core','e-core','cluster','pmp','tdie'))]
     return max(valid,default=(None,'CPU / SoC'))
 
+import re,errno
+
+boost={'boost5':300,'boost15':900,'boost30':1800}
+def legacy(m):
+    return bool(re.fullmatch(r'MacBook(?:Air[1-7]|Pro(?:[1-9]|1[0-4])|[1-7]),[1-9][0-9]?',m))
+
 def detect():
     for d in root.glob('hwmon*'):
-        if read(d/'name').replace('-','_').startswith('macsmc') and (d/'fan1_input').exists():
-            return d
+        for node in (d,d/'device'):
+            name=read(node/'name') or read(d/'name')
+            if (name=='applesmc' or name.startswith('macsmc')) and (node/'fan1_input').exists():
+                return node.resolve()
+
+def channels(p):
+    if not p: return []
+    m=read(model)
+    name=read(p/'name') or read(p.parent/'name')
+    old=legacy(m) and name=='applesmc'
+    if not old and not (m in intel_models and name.startswith('macsmc')): return []
+    inputs=sorted(f.name for f in p.glob('fan*_input'))
+    if inputs!=['fan1_input'] and not (old and inputs==['fan1_input','fan2_input']): return []
+    result=[]
+    for i in range(1,len(inputs)+1):
+        base=f'fan{i}_'
+        target=p/(base+'target')
+        mode=None
+        auto=0
+        if old:
+            if (p/(base+'manual')).exists():
+                mode=p/(base+'manual')
+                target=p/(base+'output')
+            else:
+                mode=p/f'pwm{i}_enable'
+                auto=2
+        if not all(f.is_file() and f.stat().st_mode & 0o200 for f in (target,mode) if f): return []
+        result.append((base,target,mode,auto))
+    return result
+
+def limits(p,items):
+    highs=[]
+    for base,target,mode,auto in items:
+        low,high,rpm=[int(read(p/(base+k))) for k in ('min','max','input')]
+        if not (0<=low<high<=12000 and high>=4000 and rpm>=0 and (mode or low>=1000)): return []
+        if mode and read(mode) not in ('1',str(auto)): return []
+        highs.append(high)
+    return highs
 
 def limit(p):
-    if not p or read(model) not in intel_models or (p/'fan2_input').exists(): return 0
     try:
-        low,high,rpm=[int(read(p/('fan1_'+k))) for k in ('min','max','input')]
-        if 1000<=low<high<=12000 and high>=4000 and rpm>=0 and (p/'fan1_target').stat().st_mode & 0o200:
-            return high
-    except (ValueError,OSError): pass
-    return 0
+        return next(iter(limits(p,channels(p))),0)
+    except (ValueError,OSError): return 0
 
-def write(p,n):
-    with (p/'fan1_target').open('w') as f: f.write(str(n)+'\n')
+def put(path,n):
+    path.write_text(str(n)+chr(10))
 
-def restore(p):
-    for i in range(3):
+parameter=Path('/sys/module/macsmc_hwmon/parameters/fan_control')
+
+def remaining(token):
+    try:
+        end=float(token.split('|')[1])
+        seconds=max(0,int(end-time.clock_gettime(time.CLOCK_BOOTTIME)+.999))
+        return f'{seconds//60:02}:{seconds%60:02}'
+    except (ValueError,IndexError,OverflowError): return '…'
+
+def driver_off(p):
+    return bool(p and read(p/'name').startswith('macsmc') and
+                read(parameter).lower() in ('n','0','false'))
+
+def release(items):
+    errors=[]
+    for _,target,mode,auto in items:
+        path=mode or target
         try:
-            write(p,0)
-            active.unlink(missing_ok=True)
+            if mode and read(mode)==str(auto): continue
+            put(path,auto)
+            if mode and read(mode)!=str(auto):
+                errors.append(path.name+' READBACK')
+        except OSError as exc:
+            errors.append(path.name+' '+errno.errorcode.get(exc.errno,'IO'))
+    if errors: raise OSError(', '.join(errors))
+
+def reset(items,preflight=False):
+    for delay in (0,.2,.5,1,2):
+        if delay: time.sleep(delay)
+        try:
+            release(items)
             return
-        except OSError: time.sleep(.2)
-    sys.exit(5)
+        except OSError as exc:
+            detail=str(exc)
+    print('MACAIR '+detail,file=sys.stderr,flush=True)
+    sys.exit(9 if preflight else 5)
+
+def restore(items):
+    reset(items)
+    try: active.unlink(missing_ok=True)
+    except OSError: sys.exit(10)
 
 import select
 def temperature():
@@ -71,36 +142,65 @@ def decision(action,t,last,hi):
 
 def main(action):
     p=detect()
-    hi=limit(p)
-    if action=='auto' and p and read(model) in intel_models and not (p/'fan2_input').exists() and read(p/'fan1_min').isdigit() and int(read(p/'fan1_min') or 0)>0:
-        with lock.open('a') as fd:
-            fcntl.flock(fd,fcntl.LOCK_EX)
-            return restore(p)
-    if not hi: sys.exit(2)
-    if action not in ('smart','auto') and not (action.isdecimal() and int(read(p/'fan1_min'))<=int(action)<=hi): sys.exit(2)
+    items=channels(p)
+    if not items: sys.exit(2)
     with lock.open('a') as fd:
         fcntl.flock(fd,fcntl.LOCK_EX)
-        if action=='auto': return restore(p)
-        if active.exists(): sys.exit(3)
+        if action=='auto':
+            if not items[0][2] and not (read(p/'fan1_min').isdigit() and int(read(p/'fan1_min') or 0)>0): sys.exit(11)
+            return restore(items)
+        if action=='enable':
+            if items[0][2] or not driver_off(p) or not limit(p): sys.exit(2)
+            if active.exists(): sys.exit(3)
+            if temperature() is None: sys.exit(7)
+            try:
+                put(parameter,'Y')
+                if read(parameter).lower() not in ('1','y','true'): sys.exit(13)
+            except OSError as exc:
+                print('MACAIR fan_control '+errno.errorcode.get(exc.errno,'IO'),file=sys.stderr)
+                sys.exit(13)
+            return
+        if driver_off(p): sys.exit(12)
+        highs=limits(p,items)
+        if not highs: sys.exit(2)
+        hi=highs[0]
+        if active.exists() or any(mode and read(mode)!=str(auto) for _,_,mode,auto in items): sys.exit(3)
+        if action not in ('smart','max',*boost):
+            if items[0][2] or not action.isdecimal() or not int(read(p/'fan1_min'))<=int(action)<=hi: sys.exit(2)
+        if temperature() is None: sys.exit(7)
+        if action.isdecimal() and int(action)<hi and max(int(read(p/'fan1_input')),int(read(p/'fan1_target')))>int(action): sys.exit(8)
+        if not items[0][2]: reset(items,preflight=True)
         for sig in (signal.SIGHUP,signal.SIGTERM,signal.SIGINT):
             signal.signal(sig,lambda *_:sys.exit(6))
         token=str(time.monotonic_ns())
-        end=time.clock_gettime(time.CLOCK_BOOTTIME)+300
+        end=time.clock_gettime(time.CLOCK_BOOTTIME)+boost.get(action,300)
+        if action in boost: token+="|"+str(end)
         last=0
         try:
             active.write_text(token)
             while read(active)==token:
                 if select.select([0],[],[],0)[0]: break
-                if action!='smart' and time.clock_gettime(time.CLOCK_BOOTTIME)>=end: break
-                speed=decision(action,temperature(),last,hi)
+                if action not in ('smart','max') and time.clock_gettime(time.CLOCK_BOOTTIME)>=end: break
+                speed=decision(str(hi) if action=='max' or action in boost else action,temperature(),last,hi)
+                if limits(p,items)!=highs: sys.exit(2)
                 if speed!=last:
                     if speed and speed<hi and not last and max(int(read(p/'fan1_input')),int(read(p/'fan1_target')))>speed: sys.exit(8)
-                    write(p,speed)
-                    last=speed
+                    if not speed:
+                        reset(items)
+                    else:
+                        for (_,target,mode,_),top in zip(items,highs):
+                            put(target,top if speed==hi else speed)
+                            if mode:
+                                put(mode,1)
+                                put(target,top)
+                if speed:
+                    for (_,target,mode,_),top in zip(items,highs):
+                        if mode and (read(mode)!='1' or read(target)!=str(top)): sys.exit(2)
+                last=speed
                 fcntl.flock(fd,fcntl.LOCK_UN)
                 select.select([0],[],[],1)
                 fcntl.flock(fd,fcntl.LOCK_EX)
         finally:
             fcntl.flock(fd,fcntl.LOCK_EX)
-            if read(active)==token: restore(p)
+            if read(active)==token: restore(items)
 if __name__=='__main__': main(sys.argv[1])

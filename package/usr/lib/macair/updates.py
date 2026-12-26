@@ -8,7 +8,7 @@ import tempfile
 import urllib.request
 from urllib.parse import urlsplit
 
-CURRENT = '5.2'
+CURRENT = '5.3'
 PROJECT = 'Fupper19/MacAir-Control'
 API = f'https://api.github.com/repos/{PROJECT}/releases/latest'
 

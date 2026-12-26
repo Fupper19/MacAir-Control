@@ -5,15 +5,15 @@ m=runpy.run_path('package/usr/lib/macair/fan')['main']
 g=m.__globals__
 with tempfile.TemporaryDirectory() as d:
  r=Path(d)
- g.update(root=r,model=r/'model',active=r/'active',lock=r/'lock')
+ g.update(root=r,parameter=r/'fan_control',model=r/'model',active=r/'active',lock=r/'lock')
  g['model'].write_text('MacBookAir9,1')
  p=r/'hwmon4'
  p.mkdir()
  for k,v in dict(name='macsmc_hwmon',fan1_min='2700',fan1_max='8000',fan1_target='2700',fan1_input='2652').items(): (p/k).write_text(v)
  for mode,temps,expected in [('smart',[60,85,81,75],[8000,0,0]),('5000',[50,80,74,70],[5000,8000,0]),('8000',[90],[8000,0])]:
-  with patch.dict(g,temperature=Mock(side_effect=temps),write=Mock(wraps=g['write'])),patch('select.select',side_effect=[([],[],[])]*(2*len(temps))+[([0],[],[])]):
+  with patch.dict(g,temperature=Mock(side_effect=[temps[0]]+temps),put=Mock(wraps=g['put'])),patch('select.select',side_effect=[([],[],[])]*(2*len(temps))+[([0],[],[])]):
    m(mode)
-   assert [c.args[1] for c in g['write'].call_args_list]==expected
+   assert [c.args[1] for c in g['put'].call_args_list]==[0]+expected
    assert not g['active'].exists()
  with patch('select.select',return_value=([],[],[])),patch('time.clock_gettime',side_effect=[0,1,301]),patch.dict(g,temperature=lambda:68):
   m('5000')
@@ -34,7 +34,7 @@ with tempfile.TemporaryDirectory() as d:
 
 with tempfile.TemporaryDirectory() as d:
  r=Path(d)
- g.update(root=r,thermal=r/'thermal',model=r/'model',active=r/'active',lock=r/'lock')
+ g.update(root=r,parameter=r/'fan_control',thermal=r/'thermal',model=r/'model',active=r/'active',lock=r/'lock')
  p=r/'hwmon7'
  p.mkdir()
  for k,v in dict(name='macsmc_hwmon',fan1_target='2700',fan1_input='2652').items():
@@ -44,9 +44,9 @@ with tempfile.TemporaryDirectory() as d:
   (p/'fan1_min').write_text(str(lo))
   (p/'fan1_max').write_text(str(hi))
   assert g['limit'](g['detect']())==hi
-  with patch.dict(g,temperature=lambda:86,write=Mock(wraps=g['write'])),patch('select.select',side_effect=[([],[],[]),([],[],[]),([0],[],[])]):
+  with patch.dict(g,temperature=lambda:86,put=Mock(wraps=g['put'])),patch('select.select',side_effect=[([],[],[]),([],[],[]),([0],[],[])]):
    m('smart')
-   assert [c.args[1] for c in g['write'].call_args_list]==[hi,0]
+   assert [c.args[1] for c in g['put'].call_args_list]==[0,hi,0]
   for bad in [str(lo-1),str(hi+1)]:
    try: m(bad)
    except SystemExit as error: assert error.code==2

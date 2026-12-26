@@ -16,7 +16,7 @@ def read(p):
 
 gi.require_version('GdkPixbuf','2.0')
 from gi.repository import GdkPixbuf
-import time,sys
+import time,sys,tempfile
 def svg(width,height,body):
     loader=GdkPixbuf.PixbufLoader.new_with_type('svg')
     loader.write(f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}">{body}</svg>'.encode())
@@ -32,7 +32,7 @@ def tr(key):
 
 class App(Gtk.Window):
     def __init__(self):
-        super().__init__(title='MacAir Control 5.2')
+        super().__init__(title='MacAir Control 5.3')
         self.set_icon_name('macair-control')
         style=Gtk.CssProvider()
         style.load_from_data(b'button {border-radius:8px; padding:6px 12px;} #smart {background-image:none;background-color:#09685e;color:white;font-weight:bold;} scale highlight {background-color:#128579;}')
@@ -46,6 +46,9 @@ class App(Gtk.Window):
         box=Gtk.Box(orientation=Gtk.Orientation.VERTICAL,spacing=7)
         self.add(box)
         self.temp,self.warn,self.status,self.info,self.rpm,self.msg=[Gtk.Label() for _ in range(6)]
+        self.msg.set_line_wrap(True)
+        self.msg.set_max_width_chars(48)
+        self.msg.set_selectable(True)
         self.graph=Gtk.Image()
         self.history=[]
         self.proc=self.job=None
@@ -78,11 +81,30 @@ class App(Gtk.Window):
         head=Gtk.Box(spacing=10)
         head.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(str(prefix/'share/pixmaps/macair-control.png'),44,44,True)),False,False,0)
         brand=Gtk.Label(xalign=0)
-        brand.set_markup('<b>MacAir Control</b>   5.2\n<small>Henrik Duus  ·  GPL-3.0</small>')
+        brand.set_markup('<b>MacAir Control</b>   5.3\n<small>Henrik Duus  ·  GPL-3.0</small>')
         head.pack_start(brand,True,True,0)
         self.device=Gtk.Label()
-        self.intel=not portable and read(fan['model']) in fan['intel_models']
-        for w in [head,self.device,self.temp,self.warn,self.graph,self.rpm,self.scale,row,
+        self.closing=False
+        self.connect('delete-event',self.finish)
+        self.enable=Gtk.Button(label=tr('Aktivér blæserstyring'))
+        self.enable.connect('clicked',self.startfan,'enable')
+        self.enable.set_no_show_all(True)
+        self.indicator=Gtk.Label()
+        self.indicator.set_no_show_all(True)
+        head.pack_end(self.indicator,False,False,0)
+        self.classic=fan['legacy'](read(fan['model']))
+        self.intel=not portable and (self.classic or read(fan['model']) in fan['intel_models'])
+        quick=Gtk.Box(spacing=6)
+        self.quick=[]
+        for action,label in [('max','MAX'),('boost5','Boost 5 min'),('boost15','15 min'),('boost30','30 min')]:
+            button=Gtk.Button(label=label)
+            button.connect('clicked',self.startfan,action)
+            quick.pack_start(button,True,True,0)
+            self.quick.append(button)
+        if self.classic:
+            for widget in (self.scale,self.apply,self.button,self.status):
+                widget.set_no_show_all(True)
+        for w in [head,self.device,self.temp,self.warn,self.graph,self.rpm,self.enable,quick,self.scale,row,
                   Gtk.Label(label=tr('Temperaturstyring giver fuld kraft ved 85 °C\nog går tilbage til automatik ved 75 °C.')),
                   self.auto,self.msg,Gtk.Separator(),self.status,self.button,self.info,bottom]:
             if not self.intel and w not in (head,self.device,self.temp,self.warn,self.graph,self.rpm,bottom):
@@ -211,15 +233,24 @@ class App(Gtk.Window):
             else: self.bootpath.unlink(missing_ok=True)
         except OSError: self.info.set_text(tr('Kunne ikke ændre autostart.'))
 
+    def finish(self,*args):
+        if not self.job: return False
+        self.closing=True
+        if not self.job.stdin.closed: self.job.stdin.close()
+        self.msg.set_text(tr('Afslutter styring …'))
+        return True
+
     def startfan(self,b,action):
         if self.job:
             if action=='auto' and self.mode!='auto':
                 self.job.stdin.close()
                 self.msg.set_text(tr('Afslutter styring …'))
             return
+        if action=='enable' and not self.message(tr('Tillad manuel blæserstyring indtil genstart? Brug kun én blæserapp ad gangen. Hastigheden ændres først, når du vælger en funktion.'),True): return
         self.mode=str(round(self.scale.get_value())) if action=='manual' else action
         try:
-            self.job=subprocess.Popen(['/usr/bin/pkexec','/usr/lib/macair/fan',self.mode],stdin=subprocess.PIPE)
+            self.log=tempfile.TemporaryFile()
+            self.job=subprocess.Popen(['/usr/bin/pkexec','/usr/lib/macair/fan',self.mode],stdin=subprocess.PIPE,stderr=self.log)
             self.msg.set_text(tr('Venter på godkendelse …'))
             self.refresh()
         except OSError: self.msg.set_text(tr('Kunne ikke starte godkendelse.'))
@@ -234,11 +265,14 @@ class App(Gtk.Window):
         p=fan['detect']()
         speed=fan['limit'](p)
         rpm=read(p/'fan1_input') if p else ''
-        target=read(p/'fan1_target') if p else ''
+        target=read(p/('fan1_output' if (p/'fan1_output').exists() else 'fan1_target')) if p else ''
+        if p and (p/'fan2_input').exists():
+            rpm+=' / '+read(p/'fan2_input')
+            target+=' / '+read(p/('fan2_output' if (p/'fan2_output').exists() else 'fan2_target'))
         self.rpm.set_text(f'{tr("Blæser")}   {rpm or "–"} RPM     ·     {tr("Mål")}   {target or "–"} RPM')
         self.rpm.set_visible(bool(rpm) or self.intel)
         low=read(p/'fan1_min') if p else ''
-        ready=self.intel and speed and low.isdigit() and 0<int(low)<speed and fan['temperature']() is not None
+        ready=self.intel and not fan["driver_off"](p) and speed and low.isdigit() and 0<=int(low)<speed and fan['temperature']() is not None
         if ready and self.bounds!=(int(low),speed):
             self.bounds=(int(low),speed)
             self.scale.set_range(*self.bounds)
@@ -249,13 +283,40 @@ class App(Gtk.Window):
             if rc is not None:
                 self.job.stdin.close()
                 self.job=None
-                self.msg.set_text({0:tr('Automatik anmodet. Følg omdrejningstallet.'),5:tr('Gendannelse fejlede. Prøv automatik igen.'),7:tr('CPU-måling mangler. Styring stoppet.'),8:tr('Blæseren kører allerede hurtigere.'),3:tr('En anden styring er aktiv.')}.get(rc,tr('Afbrudt eller afvist. Kontrollér blæseren.')))
-            elif fan['active'].exists() and not self.job.stdin.closed:
-                self.msg.set_text(tr('Temperaturstyring aktiv') if self.mode=='smart' else tr('Manuel køling · fuld kraft fra 80 °C'))
-        if not ready and not self.job: self.msg.set_text({'da':'Kun visning af blæser','de':'Nur Lüfteranzeige'}.get(lang,'Fan monitoring only'))
-        for w in (self.apply,self.smart,self.scale):
+                self.log.seek(0)
+                codes=[line[7:120].strip() for line in self.log.read(8192).decode(errors='replace').splitlines() if line.startswith('MACAIR ')]
+                self.log.close()
+                details=('\n'+model+' · '+codes[-1]) if codes else ''
+                self.msg.set_text({13:tr('Aktivering mislykkedes.'),9:tr('Styring blev ikke startet. Driveren afviste automatik.'),10:tr('Automatik anmodet. Låsefilen kunne ikke fjernes. Genstart.'),11:tr('Ukendt minimum. Genstart Mac’en.'),12:tr('Blæserstyring er slået fra i Linux-driveren.'),0:tr('Blæserstyring aktiveret.') if self.mode=='enable' else tr('Automatik anmodet. Følg omdrejningstallet.'),5:tr('Gendannelse fejlede. Prøv automatik igen.'),7:tr('CPU-måling mangler. Styring stoppet.'),8:tr('Blæseren kører allerede hurtigere.'),3:tr('En anden styring er aktiv.')}.get(rc,tr('Afbrudt eller afvist. Kontrollér blæseren.'))+details)
+                if self.closing:
+                    self.closing=False
+                    if rc==0:
+                        self.destroy()
+                        return False
+                    self.message(self.msg.get_text())
+            elif self.mode not in ('auto','enable') and fan['active'].exists() and not self.job.stdin.closed:
+                self.msg.set_text(tr('Temperaturstyring aktiv') if self.mode=='smart' else 'MAX' if self.mode=='max' else 'Boost  '+fan['remaining'](read(fan['active'])) if self.mode.startswith('boost') else tr('Manuel køling · fuld kraft fra 80 °C'))
+        if not ready and not self.job and (not self.msg.get_text() or self.msg.get_text()==tr('Automatik anmodet. Følg omdrejningstallet.')): self.msg.set_text({'da':'Kun visning af blæser','de':'Nur Lüfteranzeige'}.get(lang,'Fan monitoring only'))
+        off=self.intel and fan['driver_off'](p)
+        busy=bool(self.job or fan['active'].exists())
+        self.enable.set_visible(bool(off))
+        self.enable.set_sensitive(bool(off and speed and not busy and fan['temperature']() is not None))
+        self.indicator.set_visible(bool(self.intel))
+        if off:
+            color,label='#c77812',tr('Slået fra')
+        elif ready and not busy:
+            color,label='#149768',tr('Klar')
+        elif self.job:
+            color,label='#398bc4',tr('I gang')
+        else:
+            color,label='#c77812',tr('Optaget') if busy else tr('Kun visning')
+        self.indicator.set_markup(f'<span foreground="{color}">●</span> {label}')
+        if self.msg.get_text() in ('','Kun visning af blæser','Nur Lüfteranzeige','Fan monitoring only',tr('Blæserstyring er slået fra i Linux-driveren.')):
+            if off: self.msg.set_text(tr('Blæserstyring er slået fra i Linux-driveren.'))
+            elif ready: self.msg.set_text('')
+        for w in (self.apply,self.smart,self.scale,*self.quick):
             w.set_sensitive(bool(ready and not self.job and t is not None and not fan['active'].exists()))
-        self.auto.set_sensitive(bool((self.job and self.mode!='auto') or (not self.job and p and low.isdigit() and int(low)>0 and (p/'fan1_target').exists())))
+        self.auto.set_sensitive(bool((self.job and self.mode not in ('auto','enable') and not self.job.stdin.closed) or (not self.job and (not fan['driver_off'](p) or fan['active'].exists()) and fan['channels'](p))))
         now=time.monotonic()
         self.history=[(x,y) for x,y in self.history if now-x<=120]
         if t!=None:self.history.append((now,t))

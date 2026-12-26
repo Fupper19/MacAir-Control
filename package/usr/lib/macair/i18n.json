@@ -178,5 +178,57 @@
   "SHA-256 stemmer. Luk appen og åbn installationen?": [
     "SHA-256 matches. Close the app and open the installer?",
     "SHA-256 stimmt überein. App schließen und Installation öffnen?"
+  ],
+  "Styring blev ikke startet. Driveren afviste automatik.": [
+    "Control did not start. Driver rejected automatic mode.",
+    "Steuerung nicht gestartet. Treiber lehnt Automatik ab."
+  ],
+  "Automatik anmodet. Låsefilen kunne ikke fjernes. Genstart.": [
+    "Auto requested. Could not clear lock. Restart.",
+    "Automatik angefordert. Sperre blieb aktiv. Neustart nötig."
+  ],
+  "Ukendt minimum. Genstart Mac’en.": [
+    "Unknown minimum. Restart the Mac.",
+    "Minimum unbekannt. Mac neu starten."
+  ],
+  "Blæserstyring er slået fra i Linux-driveren.": [
+    "Fan control disabled in Linux driver.",
+    "Lüftersteuerung im Linux-Treiber deaktiviert."
+  ],
+  "Aktivér blæserstyring": [
+    "Enable fan control",
+    "Lüftersteuerung aktivieren"
+  ],
+  "Tillad manuel blæserstyring indtil genstart? Brug kun én blæserapp ad gangen. Hastigheden ændres først, når du vælger en funktion.": [
+    "Allow manual control until reboot? Use only one fan app at a time. Select a mode to change speed.",
+    "Manuelle Steuerung bis zum Neustart erlauben? Nur eine Lüfter-App verwenden. Die Drehzahl ändert sich erst nach Auswahl eines Modus."
+  ],
+  "Aktivering mislykkedes.": [
+    "Activation failed.",
+    "Aktivierung fehlgeschlagen."
+  ],
+  "Blæserstyring aktiveret.": [
+    "Fan control enabled.",
+    "Lüftersteuerung aktiviert."
+  ],
+  "Slået fra": [
+    "Off",
+    "Aus"
+  ],
+  "Klar": [
+    "Ready",
+    "Bereit"
+  ],
+  "I gang": [
+    "Busy",
+    "Aktiv"
+  ],
+  "Optaget": [
+    "In use",
+    "Belegt"
+  ],
+  "Kun visning": [
+    "Read only",
+    "Nur Anzeige"
   ]
 }
